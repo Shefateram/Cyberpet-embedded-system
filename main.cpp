@@ -8,12 +8,32 @@
 
 #define BUTTON_PIN 4
 
+
+
+
 unsigned long previousBlinkTime = 0;
 const unsigned long blinkInterval = 3000; // Blink every 3000 milliseconds
+
+unsigned long buttonPressTime = 0;
+unsigned long expressionStartTime = 0;
+
+const unsigned long longPressDuration = 800; // Duration to show the expression (in milliseconds)
+const unsigned long expressionDuration = 5000; // Duration to show the expression (in milliseconds)
+
+bool buttonWasPressed = false;
+bool expressionActive = false;
+
+int currentExpression = 0; // 0: Neutral, 1: Happy, 2: Sleepy
+
+
+
 
 Adafruit_SSD1306 display(
   SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1
 );
+
+
+
 
 
 //Base face
@@ -47,6 +67,11 @@ void drawRobot(bool blinking) {
 
   display.display();
 }
+
+
+
+
+
 
 //Happy face
 void drawThickLine(int x1, int y1, int x2, int y2)
@@ -102,6 +127,51 @@ void drawHappy() {
   display.display();
 }
 
+
+
+
+
+//Sleepy face
+void drawSleepy() {
+  display.clearDisplay();
+
+  // Left sleepy eye
+  display.fillRoundRect(15, 27, 43, 12, 6, SSD1306_WHITE);
+  display.fillRoundRect(15, 27, 43, 5, 3, SSD1306_BLACK);
+
+  // Right sleepy eye
+  display.fillRoundRect(70, 27, 43, 12, 6, SSD1306_WHITE);
+  display.fillRoundRect(70, 27, 43, 5, 3, SSD1306_BLACK);
+
+  // Small relaxed mouth
+  display.fillRoundRect(57, 49, 10, 4, 2, SSD1306_WHITE);
+
+  // Sleepy Zs
+  display.setTextColor(SSD1306_WHITE);
+
+  // Small Z
+  display.setTextSize(1);
+  display.setCursor(72, 49);
+  display.print("z");
+
+  // Medium Z
+  display.setTextSize(1);
+  display.setCursor(95, 54);
+  display.print("Z");
+
+  // Large Z
+  display.setTextSize(2);
+  display.setCursor(116, 34);
+  display.print("z"); 
+
+
+  display.display();
+}
+
+
+
+
+
 void setup() {
   if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
     while (true);
@@ -110,21 +180,59 @@ void setup() {
   pinMode(BUTTON_PIN, INPUT_PULLUP);
 }
 
+
+
+
 void loop() {
   int buttonState = digitalRead(BUTTON_PIN);
 
-  if (buttonState == LOW) {
-    drawHappy();
-  } else {
-    unsigned long currentTime = millis();
+  //Detect button press
+  if (buttonState == LOW && !buttonWasPressed) {
+    buttonPressTime = millis();
+    buttonWasPressed = true;
+  }
 
-    if (currentTime - previousBlinkTime >= blinkInterval) {
-      drawRobot(true);
-      delay(180); // Keep eyes closed for 180 milliseconds
+  //Detect button release
+  if (buttonState == HIGH && buttonWasPressed) {
+    buttonWasPressed = false;
 
-      previousBlinkTime = millis();
+    unsigned long pressDuration = millis() - buttonPressTime;
+
+    if (pressDuration >= longPressDuration) {
+      currentExpression = 2; // Sleepy face
+    } else {
+      currentExpression = 1; // Happy face
     }
 
-    drawRobot(false);
+    // Activate the selected expression
+    expressionStartTime = millis();
+    expressionActive = true;
   }
+
+  //Display temporary expression 
+  if (expressionActive) {
+    if (currentExpression == 1) {
+      drawHappy();
+    } else if (currentExpression == 2) {
+      drawSleepy();
+    }
+
+    if (millis() - expressionStartTime >= expressionDuration) {
+      expressionActive = false;
+      currentExpression = 0; // Reset to neutral face
+    }
+
+    return; // Skip the rest of the loop to keep the expression displayed
+    
+  }
+
+
+  // Default neutral expression with blinking
+  if (millis() - previousBlinkTime >= blinkInterval) {
+    drawRobot(true); // Draw blinking eyes
+    delay(180); // Keep eyes closed for a short duration
+    previousBlinkTime = millis();
+  }
+
+  drawRobot(false); // Draw normal eyes
 }
