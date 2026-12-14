@@ -23,9 +23,13 @@ const unsigned long expressionDuration = 5000; // Duration to show the expressio
 bool buttonWasPressed = false;
 bool expressionActive = false;
 
-int currentExpression = 0; // 0: Neutral, 1: Happy, 2: Sleepy
+  enum Mood {
+    NEUTRAL,
+    HAPPY,
+    SLEEPY
+  };
 
-
+  Mood currentMood = NEUTRAL;
 
 
 Adafruit_SSD1306 display(
@@ -178,6 +182,7 @@ void setup() {
   }
 
   pinMode(BUTTON_PIN, INPUT_PULLUP);
+
 }
 
 
@@ -199,9 +204,9 @@ void loop() {
     unsigned long pressDuration = millis() - buttonPressTime;
 
     if (pressDuration >= longPressDuration) {
-      currentExpression = 2; // Sleepy face
+      currentMood = SLEEPY; // Sleepy face
     } else {
-      currentExpression = 1; // Happy face
+      currentMood = HAPPY; // Happy face
     }
 
     // Activate the selected expression
@@ -211,15 +216,15 @@ void loop() {
 
   //Display temporary expression 
   if (expressionActive) {
-    if (currentExpression == 1) {
+    if (currentMood == HAPPY) {
       drawHappy();
-    } else if (currentExpression == 2) {
+    } else if (currentMood == SLEEPY) {
       drawSleepy();
     }
 
     if (millis() - expressionStartTime >= expressionDuration) {
       expressionActive = false;
-      currentExpression = 0; // Reset to neutral face
+      currentMood = NEUTRAL; // Reset to neutral face
     }
 
     return; // Skip the rest of the loop to keep the expression displayed
