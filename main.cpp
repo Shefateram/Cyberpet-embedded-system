@@ -26,7 +26,8 @@ bool expressionActive = false;
   enum Mood {
     NEUTRAL,
     HAPPY,
-    SLEEPY
+    SLEEPY,
+    SURPRISED
   };
 
   Mood currentMood = NEUTRAL;
