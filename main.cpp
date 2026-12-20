@@ -8,6 +8,8 @@
 
 #define BUTTON_PIN 4
 
+#define PIR_PIN 27
+
 
 
 
@@ -31,6 +33,9 @@ bool expressionActive = false;
   };
 
   Mood currentMood = NEUTRAL;
+
+  unsigned long lastActivityTime = 0;
+  const unsigned long inactivityTimeout = 120000;
 
 
 Adafruit_SSD1306 display(
@@ -221,8 +226,6 @@ void drawSurprised() {
   // Line beneath upper teeth
   display.drawLine(48, 49, 78, 49, SSD1306_BLACK);
 
-  // Tiny tongue detail - bottom right
-  display.fillEllipse(70, 60, 10, 6, SSD1306_BLACK);
 
   display.display();
 }
@@ -237,12 +240,63 @@ void setup() {
   }
 
   pinMode(BUTTON_PIN, INPUT_PULLUP);
+  pinMode(PIR_PIN, INPUT);
+
+  lastActivityTime = millis();
 
 }
 
 
 
 
+
 void loop() {
-  drawSurprised();
+  bool buttonIsPressed = digitalRead(BUTTON_PIN) == LOW;
+
+  // Detect a new button press
+  if (buttonIsPressed && !buttonWasPressed) {
+    buttonWasPressed = true;
+
+    expressionActive = true;
+    expressionStartTime = millis();
+    lastActivityTime = millis();
+
+    currentMood = HAPPY;
+  }
+
+  // Reset button state after release
+  if (!buttonIsPressed) {
+    buttonWasPressed = false;
+  }
+
+  // Show happy expression for 5 seconds
+  if (expressionActive &&
+      millis() - expressionStartTime < expressionDuration) {
+    drawHappy();
+    return;
+  }
+
+  expressionActive = false;
+
+  // PIR and inactivity logic
+  if (digitalRead(PIR_PIN) == HIGH) {
+    lastActivityTime = millis();
+    currentMood = SURPRISED;
+    drawSurprised();
+  }
+  else if (millis() - lastActivityTime >= inactivityTimeout) {
+    currentMood = SLEEPY;
+    drawSleepy();
+  }
+   else {
+  currentMood = NEUTRAL;
+
+  if (millis() - previousBlinkTime >= blinkInterval) {
+    drawRobot(true);
+    delay(180);
+    previousBlinkTime = millis();
+  }
+
+  drawRobot(false);
+ }
 }
