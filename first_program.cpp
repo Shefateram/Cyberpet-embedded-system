@@ -16,6 +16,11 @@
 unsigned long previousBlinkTime = 0;
 const unsigned long blinkInterval = 3000; // Blink every 3000 milliseconds
 
+bool isBlinking = false;
+unsigned long blinkStartTime = 0;
+
+const unsigned long blinkDuration = 180;
+
 unsigned long buttonPressTime = 0;
 unsigned long expressionStartTime = 0;
 
@@ -287,16 +292,23 @@ void loop() {
   else if (millis() - lastActivityTime >= inactivityTimeout) {
     currentMood = SLEEPY;
     drawSleepy();
-  }
-   else {
+  } else {
   currentMood = NEUTRAL;
 
-  if (millis() - previousBlinkTime >= blinkInterval) {
-    drawRobot(true);
-    delay(180);
+  // Start blinking
+  if (!isBlinking &&
+      millis() - previousBlinkTime >= blinkInterval) {
+    isBlinking = true;
+    blinkStartTime = millis();
+  }
+
+  // Finish blinking
+  if (isBlinking &&
+      millis() - blinkStartTime >= blinkDuration) {
+    isBlinking = false;
     previousBlinkTime = millis();
   }
 
-  drawRobot(false);
+  drawRobot(isBlinking);
  }
 }
