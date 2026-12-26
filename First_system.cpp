@@ -30,11 +30,17 @@ const unsigned long expressionDuration = 5000; // Duration to show the expressio
 bool buttonWasPressed = false;
 bool expressionActive = false;
 
+const unsigned long doubleTapInterval = 350;
+
+bool waitingForSecondTap = false;
+unsigned long firstTapTime = 0;
+
   enum Mood {
     NEUTRAL,
     HAPPY,
     SLEEPY,
-    SURPRISED
+    SURPRISED,
+    ANGRY
   };
 
   Mood currentMood = NEUTRAL;
@@ -46,6 +52,8 @@ bool expressionActive = false;
 Adafruit_SSD1306 display(
   SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1
 );
+
+
 
 
 
@@ -146,6 +154,8 @@ void drawHappy() {
 
 
 
+
+
 //Sleepy face
 void drawSleepy() {
   display.clearDisplay();
@@ -182,6 +192,7 @@ void drawSleepy() {
 
   display.display();
 }
+
 
 
 
@@ -239,6 +250,81 @@ void drawSurprised() {
 
 
 
+
+// Angry face
+void drawAngry() {
+  display.clearDisplay();
+
+  // Left eye
+  display.fillCircle(37, 30, 15, SSD1306_WHITE);
+  display.fillCircle(30, 30, 3, SSD1306_BLACK);
+
+  // Right eye
+  display.fillCircle(91, 30, 15, SSD1306_WHITE);
+  display.fillCircle(84, 29, 3, SSD1306_BLACK);
+
+  // Left angry eyebrow
+  display.fillCircle(32, 12, 3, SSD1306_WHITE);
+  display.fillCircle(36, 14, 2, SSD1306_WHITE);
+  display.fillCircle(40, 17, 2, SSD1306_WHITE);
+  display.fillCircle(44, 18, 2, SSD1306_WHITE);
+  display.fillCircle(48, 19, 2, SSD1306_WHITE);
+  display.fillCircle(52, 20, 2, SSD1306_WHITE);
+  display.fillCircle(54, 21, 2, SSD1306_WHITE);
+
+  // Black curve separating eyebrow and eye - left side
+  display.drawLine(31, 16, 34, 18, SSD1306_BLACK);
+  display.drawLine(35, 18, 41, 21, SSD1306_BLACK);
+  display.drawLine(41, 21, 46, 22, SSD1306_BLACK);
+  display.drawLine(46, 22, 51, 23, SSD1306_BLACK);
+  display.drawLine(51, 23, 54, 23, SSD1306_BLACK);
+
+  // Right angry eyebrow
+  display.fillCircle(96, 12, 3, SSD1306_WHITE);
+  display.fillCircle(92, 14, 2, SSD1306_WHITE);
+  display.fillCircle(88, 17, 2, SSD1306_WHITE);
+  display.fillCircle(84, 18, 2, SSD1306_WHITE);
+  display.fillCircle(80, 19, 2, SSD1306_WHITE);
+  display.fillCircle(76, 20, 2, SSD1306_WHITE);
+  display.fillCircle(74, 21, 2, SSD1306_WHITE);
+
+  // Black curve separating eyebrow and eye - right side
+  display.drawLine(97, 16, 94, 18, SSD1306_BLACK);
+  display.drawLine(93, 18, 87, 21, SSD1306_BLACK);
+  display.drawLine(87, 21, 82, 22, SSD1306_BLACK);
+  display.drawLine(82, 22, 77, 23, SSD1306_BLACK);
+  display.drawLine(77, 23, 74, 23, SSD1306_BLACK);
+
+  
+  // Angry mouth - rounded rectangular left end
+  display.fillRoundRect(45, 49, 11, 7, 2, SSD1306_WHITE);
+  display.fillCircle(52, 53, 2, SSD1306_WHITE);
+  display.fillCircle(55, 52, 2, SSD1306_WHITE);
+  display.fillCircle(58, 52, 2, SSD1306_WHITE);
+  display.fillCircle(61, 54, 2, SSD1306_WHITE);
+  display.fillCircle(64, 53, 2, SSD1306_WHITE);
+  display.fillCircle(67, 54, 2, SSD1306_WHITE);
+  display.fillCircle(70, 55, 2, SSD1306_WHITE);
+  display.fillCircle(73, 54, 2, SSD1306_WHITE);
+  display.fillCircle(76, 53, 2, SSD1306_WHITE);
+
+ // Right fork - thicker and slightly lower
+  display.drawLine(76, 52, 80, 47, SSD1306_WHITE);
+  display.drawLine(77, 52, 81, 47, SSD1306_WHITE);
+  display.drawLine(78, 52, 82, 47, SSD1306_WHITE);
+
+  display.drawLine(76, 52, 80, 58, SSD1306_WHITE);
+  display.drawLine(77, 52, 81, 58, SSD1306_WHITE);
+  display.drawLine(78, 52, 82, 58, SSD1306_WHITE);
+
+  display.display();
+}
+
+
+
+
+
+
 void setup() {
   if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
     while (true);
@@ -255,18 +341,30 @@ void setup() {
 
 
 
+
+
 void loop() {
-  bool buttonIsPressed = digitalRead(BUTTON_PIN) == LOW;
+    bool buttonIsPressed = digitalRead(BUTTON_PIN) == LOW;
 
   // Detect a new button press
   if (buttonIsPressed && !buttonWasPressed) {
     buttonWasPressed = true;
-
-    expressionActive = true;
-    expressionStartTime = millis();
     lastActivityTime = millis();
 
-    currentMood = HAPPY;
+    if (waitingForSecondTap &&
+        millis() - firstTapTime <= doubleTapInterval) {
+
+      // Second tap detected
+      waitingForSecondTap = false;
+      expressionActive = true;
+      expressionStartTime = millis();
+      currentMood = ANGRY;
+    }
+    else {
+      // First tap detected
+      waitingForSecondTap = true;
+      firstTapTime = millis();
+    }
   }
 
   // Reset button state after release
@@ -274,12 +372,28 @@ void loop() {
     buttonWasPressed = false;
   }
 
-  // Show happy expression for 5 seconds
-  if (expressionActive &&
-      millis() - expressionStartTime < expressionDuration) {
-    drawHappy();
-    return;
+  // First tap timed out: trigger HAPPY
+  if (waitingForSecondTap &&
+      millis() - firstTapTime > doubleTapInterval) {
+
+    waitingForSecondTap = false;
+    expressionActive = true;
+    expressionStartTime = millis();
+    currentMood = HAPPY;
   }
+
+  if (expressionActive &&
+    millis() - expressionStartTime < expressionDuration) {
+
+  if (currentMood == HAPPY) {
+    drawHappy();
+  }
+  else if (currentMood == ANGRY) {
+    drawAngry();
+  }
+
+  return;
+}
 
   expressionActive = false;
 
@@ -311,4 +425,4 @@ void loop() {
 
   drawRobot(isBlinking);
  }
-}
+} 
